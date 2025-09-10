@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KuberInvest | Admin Dashboard</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f8fafc;
+      margin: 0;
+      padding: 0;
+    }
+
+    header {
+      background: #1e40af;
+      color: white;
+      padding: 15px;
+      text-align: center;
+      font-size: 1.5rem;
+      font-weight: bold;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 30px auto;
+      background: #ffffff;
+      padding: 25px;
+      border-radius: 10px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+
+    h2 {
+      margin-bottom: 20px;
+      color: #111827;
+    }
+
+    .search-box {
+      margin-bottom: 15px;
+      text-align: right;
+    }
+
+    .search-box input {
+      padding: 8px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 14px;
+      width: 250px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+    }
+
+    table, th, td {
+      border: 1px solid #e5e7eb;
+    }
+
+    th, td {
+      padding: 12px;
+      text-align: center;
+    }
+
+    th {
+      background: #1e3a8a;
+      color: white;
+    }
+
+    tr:nth-child(even) {
+      background: #f9fafb;
+    }
+
+    .status {
+      font-weight: bold;
+    }
+
+    /* Dropdown */
+    .dropdown {
+      position: relative;
+      display: inline-block;
+    }
+
+    .dropbtn {
+      background: #2563eb;
+      color: white;
+      padding: 6px 12px;
+      font-size: 14px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .dropdown-content {
+      display: none;
+      position: absolute;
+      right: 0;
+      background: #fff;
+      min-width: 150px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      z-index: 1;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .dropdown-content button {
+      width: 100%;
+      padding: 10px;
+      text-align: left;
+      border: none;
+      background: white;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .dropdown-content button:hover {
+      background: #f3f4f6;
+    }
+
+    .dropdown.show .dropdown-content {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <header>Admin Dashboard</header>
+
+  <div class="container">
+    <h2>User Management</h2>
+
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Search by name or email...">
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Full Name</th>
+          <th>Email</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="userTableBody">
+        <!-- Dynamic rows will be inserted here -->
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const API_BASE = "http://localhost:8080/api/admin";
+    let users = [];
+
+    // Fetch users
+    async function fetchUsers() {
+      try {
+        const response = await fetch(`${API_BASE}/users`);
+        users = await response.json();
+        displayUsers(users);
+      } catch (error) {
+        console.error("Error fetching users:", error);
+      }
+    }
+
+    // Display users
+    function displayUsers(data) {
+      const tbody = document.getElementById("userTableBody");
+      tbody.innerHTML = "";
+
+      data.forEach(user => {
+        const row = document.createElement("tr");
+
+        row.innerHTML = `
+          <td>${user.id}</td>
+          <td>${user.name}</td>
+          <td>${user.email}</td>
+          <td class="status">${user.memberStatus}</td>
+          <td>
+            <div class="dropdown">
+              <button class="dropbtn">Action ⬇</button>
+              <div class="dropdown-content">
+                <button onclick="updateStatus(${user.id}, 'APPROVED')">✅ Approve</button>
+                <button onclick="updateStatus(${user.id}, 'REJECTED')">❌ Reject</button>
+                <button onclick="updateStatus(${user.id}, 'BLOCKED')">⛔ Block</button>
+                <button onclick="deleteUser(${user.id})">🗑 Delete</button>
+              </div>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(row);
+      });
+    }
+
+    // Update status
+    async function updateStatus(id, newStatus) {
+      try {
+        await fetch(`${API_BASE}/users/${id}/status`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: newStatus })
+        });
+        fetchUsers();
+      } catch (error) {
+        console.error("Error updating user status:", error);
+      }
+    }
+
+    // Delete user
+    async function deleteUser(id) {
+      if (confirm("Are you sure you want to delete this user?")) {
+        try {
+          await fetch(`${API_BASE}/users/${id}`, { method: "DELETE" });
+          fetchUsers();
+        } catch (error) {
+          console.error("Error deleting user:", error);
+        }
+      }
+    }
+
+    // Search filter
+    document.getElementById("searchInput").addEventListener("keyup", function () {
+      const searchValue = this.value.toLowerCase();
+      const filtered = users.filter(user =>
+        user.name.toLowerCase().includes(searchValue) ||
+        user.email.toLowerCase().includes(searchValue)
+      );
+      displayUsers(filtered);
+    });
+
+    // Toggle dropdown on click
+    document.addEventListener("click", function (e) {
+      if (e.target.classList.contains("dropbtn")) {
+        const dropdown = e.target.closest(".dropdown");
+        dropdown.classList.toggle("show");
+      } else {
+        document.querySelectorAll(".dropdown").forEach(d => d.classList.remove("show"));
+      }
+    });
+
+    // Load users when page opens
+    window.onload = fetchUsers;
+  </script>
+</body>
+</html>
